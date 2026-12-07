@@ -617,6 +617,12 @@ a {
   width: 100%;
 }
 
+/* The header's glow ends sooner than a card's: it stays full behind the
+   title, then fades out just below the band. */
+.cs-band .media-glow {
+  mask-image: linear-gradient(to bottom, #000 calc(var(--h) * 0.5), transparent calc(var(--h) * 1));
+}
+
 .cs-body {
   padding: calc(58 * var(--u)) 0 0;
   font-size: calc(19 * var(--u)); /* same as the home page's intro text */
