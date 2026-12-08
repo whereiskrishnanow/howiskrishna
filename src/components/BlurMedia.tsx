@@ -13,10 +13,23 @@ import type { Project } from '../content'
 // the GPU to about 30fps while the home page's row of cards moved.
 const STEPS = 6
 const MAX_BLUR = 0.17 // blur radius of the deepest copy
-// The picture itself is blurred at least this much (as a fraction of card
-// height, ~5px at full size) so no detail shows near the top. It's blurred
-// inside the frame, so the card's edge keeps its own, lighter softness.
-const MIN_FILL_BLUR = 0.025
+// How fast the blur builds: above 1 it starts gently, so the top of the card
+// stays close to sharp for a while before the glow takes over.
+const BLUR_CURVE = 1.6
+// The blur at the very top of the card, in px. Copies whose own blur is less
+// get their picture blurred up to it. That's done inside the frame, so the
+// card's edge keeps its own, lighter softness (--edge-blur, about 1.3px).
+const TOP_BLUR = 10
+// The card height those px are worked out for: a 1440px-wide screen. Bigger
+// or smaller cards come out a little blurrier or sharper at the top.
+const NOMINAL_H = 326
+const EDGE_BLUR = 1.35 // --edge-blur at that size
+// Two blurs one over the other add up as the root of the sum of squares; the
+// picture blur that brings a copy up to TOP_BLUR.
+const fillFor = (blur: number) => {
+  const own = EDGE_BLUR + blur * NOMINAL_H
+  return own < TOP_BLUR ? `${Math.sqrt(TOP_BLUR ** 2 - own ** 2).toFixed(2)}px` : undefined
+}
 const REACH = 1 // the deepest copy takes over at the card's bottom edge
 
 // Where copy n is at full strength, as a fraction of the card height.
@@ -42,11 +55,10 @@ const LAYERS = Array.from({ length: STEPS }, (_, i) => {
     ...(i === 0 ? ['#000 0'] : fade(peak(i - 1), peak(i), true)),
     ...(i === STEPS - 1 ? [] : fade(peak(i), peak(i + 1), false)),
   ]
-  const blur = MAX_BLUR * (i / (STEPS - 1)) ** 1.2
+  const blur = MAX_BLUR * (i / (STEPS - 1)) ** BLUR_CURVE
   return {
     blur: blur.toFixed(4),
-    // top copies are too sharp on their own; top up their picture blur
-    fill: Math.max(0, MIN_FILL_BLUR - blur),
+    fill: fillFor(blur),
     // how far this copy leans with the cursor (see useBlurTail): the crisp top
     // stays put, the soft tail swings
     lean: ((i / (STEPS - 1)) ** 1.2).toFixed(3),
@@ -63,12 +75,12 @@ function Frame({
   project,
   className,
   style,
-  fill = 0,
+  fill,
 }: {
   project: Pick<Project, 'image' | 'tint'>
   className: string
   style?: CSSProperties
-  fill?: number
+  fill?: string
 }) {
   return (
     <span className={className} style={{ backgroundColor: project.tint, ...style }}>
@@ -78,7 +90,7 @@ function Frame({
         alt=""
         decoding="async"
         draggable={false}
-        style={fill > 0 ? { filter: `blur(calc(var(--h) * ${fill.toFixed(4)}))` } : undefined}
+        style={fill ? { filter: `blur(${fill})` } : undefined}
       />
       {/* Solid white/black that fades in over the picture while the card is active. */}
       <span className="media-solid" />

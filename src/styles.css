@@ -158,8 +158,8 @@ a {
   display: flex;
   gap: var(--card-gap);
   width: max-content;
-  /* room on the right so the last card can reach the middle of the screen */
-  padding: 0 calc((100vw - var(--card-w)) / 2) 0 var(--gutter);
+  /* the row starts and ends with a card in the middle of the screen */
+  padding: 0 calc((100vw - var(--card-w)) / 2);
   /* sits a touch above centre, leaving room below for the glows */
   margin-top: calc(-90 * var(--u));
   will-change: transform;
