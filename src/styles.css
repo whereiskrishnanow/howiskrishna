@@ -1008,11 +1008,13 @@ html[data-transition='close']::view-transition-new(root) {
 
 /* ---------- Contact ---------- */
 
+/* At the very end of the home page, below the cards: once the last card is in
+   the middle, scrolling on brings the links up from the bottom. */
 .contact {
-  position: fixed;
-  bottom: calc(86.5 * var(--u));
-  left: var(--gutter);
+  position: relative;
   z-index: 1;
+  margin-top: calc(-40 * var(--u)); /* tucked in under the cards' glow */
+  padding: 0 var(--gutter) calc(86.5 * var(--u));
 }
 
 .contact ul {
@@ -1072,12 +1074,12 @@ html[data-transition='close']::view-transition-new(root) {
 
 /* ---------- Light / dark switch ---------- */
 
-/* Bottom right, on the same line as the contact links, and set like them. */
+/* Top right, staying there as the page scrolls; set like the contact links. */
 .theme-switch {
   position: fixed;
+  top: calc(48 * var(--u));
   right: var(--gutter);
-  bottom: calc(86.5 * var(--u));
-  z-index: 2;
+  z-index: 3;
   padding: 0;
   border: 0;
   background: none;
@@ -1101,6 +1103,19 @@ html[data-transition='close']::view-transition-new(root) {
   text-decoration-color: currentColor;
   outline: none;
 }
+/* On a case study it sits on the header's picture: take the header's ink. */
+:root:has(.cs-head[data-ink='white']) .theme-switch {
+  color: rgb(255 255 255 / 0.85);
+}
+:root:has(.cs-head[data-ink='black']) .theme-switch {
+  color: rgb(0 0 0 / 0.8);
+}
+:root:has(.cs-head[data-ink='white']) .theme-switch:hover {
+  color: #fff;
+}
+:root:has(.cs-head[data-ink='black']) .theme-switch:hover {
+  color: #000;
+}
 
 /* While the page scrolls, cards slide under a cursor that isn't moving. Don't
    let that hover them: each would re-colour the whole page as it passed, a
@@ -1108,18 +1123,6 @@ html[data-transition='close']::view-transition-new(root) {
    (useSmoothScroll sets .is-scrolling). */
 html.is-scrolling .projects {
   pointer-events: none;
-}
-
-/* ---------- Desktop: links on the first screen ---------- */
-
-/* The contact links and the theme switch sit at the foot of the first screen
-   (the page's initial containing block) and scroll away with the intro, so
-   they don't float over the cards. */
-@media (min-width: 768px) {
-  html.is-home .contact,
-  html.is-home .theme-switch {
-    position: absolute;
-  }
 }
 
 /* ---------- Phones: stack vertically ---------- */
@@ -1194,8 +1197,7 @@ html.is-scrolling .projects {
   }
 
   .contact {
-    position: relative; /* anchors the "Email copied" note */
-    left: 0; /* the desktop gutter offset doesn't apply here */
+    margin-top: 0;
     padding: 108px 18px 43px;
   }
 
