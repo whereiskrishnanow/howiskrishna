@@ -6,4 +6,6 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   server: { port: 5175, strictPort: true },
+  // three.js (the desktop cards' WebGL, src/lib/glCards.ts) is its own lazy-loaded chunk, ~540 kB
+  build: { chunkSizeWarningLimit: 600 },
 })

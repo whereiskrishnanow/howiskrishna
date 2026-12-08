@@ -4,6 +4,7 @@ import { useActiveProject } from '../hooks/useActiveProject'
 import { useSmoothScroll } from '../hooks/useSmoothScroll'
 import { useBlurTail } from '../hooks/useBlurTail'
 import { useBlurDepth } from '../hooks/useBlurDepth'
+import { useGlCards } from '../hooks/useGlCards'
 import { Backdrop } from './Backdrop'
 import { ProjectCard } from './ProjectCard'
 import { Scramble } from './Scramble'
@@ -25,6 +26,8 @@ export function HomePage() {
   const projectsRef = useRef<HTMLUListElement>(null)
   useBlurTail(projectsRef)
   useBlurDepth(projectsRef)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useGlCards(canvasRef, projectsRef)
 
   // "Mail" copies the address too (and still opens the mail app if there is
   // one), with a short note to say so.
@@ -56,6 +59,8 @@ export function HomePage() {
 
         <section className="cards">
           <div className="cards-pin">
+            {/* the cards' pictures, drawn with WebGL on desktop (useGlCards) */}
+            <canvas ref={canvasRef} className="cards-gl" aria-hidden="true" />
             <ul ref={projectsRef} className="projects" aria-label="Selected work">
               {projects.map((project, i) => (
                 <ProjectCard

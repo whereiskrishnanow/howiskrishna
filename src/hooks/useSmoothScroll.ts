@@ -9,6 +9,15 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 // on the same card instead of at the top.
 let savedScroll = 0
 
+// Work to do every frame just after the page has scrolled for that frame (the
+// WebGL cards, useGlCards). One loop runs both, in that order, so what's drawn
+// always matches where the row is.
+const frameHooks = new Set<(now: number) => void>()
+export function onFrame(fn: (now: number) => void) {
+  frameHooks.add(fn)
+  return () => void frameHooks.delete(fn)
+}
+
 /**
  * The home page scrolls down: the intro fills the first screen, then the cards'
  * screen pins in place and, as you keep scrolling down, the row of cards moves
@@ -64,7 +73,7 @@ export function useSmoothScroll() {
 
     const start = () => {
       lenis?.destroy()
-      lenis = desktop.matches ? new Lenis({ lerp: reduced.matches ? 1 : 0.1, autoRaf: true }) : null
+      lenis = desktop.matches ? new Lenis({ lerp: reduced.matches ? 1 : 0.1 }) : null
       // moved in step with Lenis, in the same frame it scrolls
       lenis?.on('scroll', place)
       measure()
@@ -82,6 +91,11 @@ export function useSmoothScroll() {
     window.addEventListener('scroll', place, { passive: true }) // keys, scrollbar, no Lenis
 
     start()
+    let raf = requestAnimationFrame(function frame(now) {
+      lenis?.raf(now)
+      frameHooks.forEach((fn) => fn(now))
+      raf = requestAnimationFrame(frame)
+    })
     // Remember the position the moment a link leaves the page. By the time this
     // effect cleans up, the cards are already gone and the position reads 0.
     const remember = () => {
@@ -108,6 +122,7 @@ export function useSmoothScroll() {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', place)
       sizeObserver.disconnect()
+      cancelAnimationFrame(raf)
       window.clearTimeout(settle)
       root.classList.remove('is-scrolling')
       lenis?.destroy()

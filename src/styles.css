@@ -122,6 +122,32 @@ a {
   overflow-x: clip;
 }
 
+/* The WebGL cards (useGlCards) fill the pinned screen, under the titles and
+   links. Once they're drawn, the CSS cards' pictures hide; their boxes stay,
+   for the hover and the click. */
+.cards-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.projects {
+  position: relative;
+  z-index: 1;
+}
+.gl-cards .project .media-glow {
+  visibility: hidden;
+}
+.gl-cards .project .media-img {
+  animation: none !important; /* drawn by the shader instead */
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .gl-cards .project .media {
+    transform: none; /* the shader turns the card toward the cursor itself */
+  }
+}
+
 /* ---------- Intro ---------- */
 
 .intro {
@@ -1166,6 +1192,10 @@ html.is-scrolling .projects {
 
   .cards {
     height: auto;
+  }
+
+  .cards-gl {
+    display: none;
   }
 
   .cards-pin {
