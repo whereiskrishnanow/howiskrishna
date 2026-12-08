@@ -29,7 +29,13 @@ export function useSmoothScroll() {
     const row = section?.querySelector<HTMLElement>('.projects')
     let sectionTop = 0
     let len = 0
+    let settle: number | undefined
+    const root = document.documentElement
     const place = () => {
+      // marks the page as scrolling until it has been still a moment (styles.css)
+      root.classList.add('is-scrolling')
+      window.clearTimeout(settle)
+      settle = window.setTimeout(() => root.classList.remove('is-scrolling'), 120)
       if (!row) return
       const x = Math.min(len, Math.max(0, window.scrollY - sectionTop))
       row.style.transform = len ? `translate3d(${-x}px, 0, 0)` : ''
@@ -89,6 +95,8 @@ export function useSmoothScroll() {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', place)
       sizeObserver.disconnect()
+      window.clearTimeout(settle)
+      root.classList.remove('is-scrolling')
       lenis?.destroy()
     }
   }, [])

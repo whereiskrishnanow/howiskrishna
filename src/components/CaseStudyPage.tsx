@@ -176,7 +176,7 @@ export function CaseStudyPage({ project }: { project: Project }) {
     <div className="cs-page" data-arrive={arrive}>
       <header className="cs-head" data-ink={ink} style={{ '--head-ink': ink === 'white' ? '#fff' : '#000' } as CSSProperties}>
         <div className="cs-band" ref={band}>
-          <BlurMedia project={project} steps={4} />
+          <BlurMedia project={project} />
         </div>
         <div className="cs-head-inner">
           <a

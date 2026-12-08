@@ -1102,6 +1102,14 @@ html[data-transition='close']::view-transition-new(root) {
   outline: none;
 }
 
+/* While the page scrolls, cards slide under a cursor that isn't moving. Don't
+   let that hover them: each would re-colour the whole page as it passed, a
+   flicker of backdrops. They respond again once scrolling stops
+   (useSmoothScroll sets .is-scrolling). */
+html.is-scrolling .projects {
+  pointer-events: none;
+}
+
 /* ---------- Desktop: links on the first screen ---------- */
 
 /* The contact links and the theme switch sit at the foot of the first screen
@@ -1358,7 +1366,7 @@ html[data-transition='close']::view-transition-new(root) {
   .backdrop {
     display: none; /* hover-only; there is no hover on touch */
   }
-  /* Lighter blur: 2 layers per picture instead of 8 (a crisp top cross-fading
+  /* Lighter blur: 2 layers per picture instead of 4 (a crisp top cross-fading
      into the deepest blur), so scrolling moves far fewer blurred layers. */
   .media-layer:not(:first-child):not(:last-child) {
     display: none;
