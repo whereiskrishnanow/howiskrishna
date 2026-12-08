@@ -68,33 +68,34 @@ export function HomePage() {
                 />
               ))}
             </ul>
+
+            {/* centred at the foot of the cards' screen, the whole way along */}
+            <nav className="contact" aria-label="Contact">
+              <ul>
+                {contacts.map((c, i) => (
+                  <li key={c.label}>
+                    <a
+                      href={c.href}
+                      {...(c.external && { target: '_blank', rel: 'noreferrer' })}
+                      onClick={c.copy ? () => copy(c.copy!) : undefined}
+                    >
+                      {/* decodes just after the intro text, one link after another */}
+                      <Scramble text={c.label} active={firstVisit} delay={500 + i * 120} duration={600} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="contact-toast" role="status" data-show={copied ? '' : undefined}>
+                {copied && (
+                  <>
+                    Email copied <span aria-hidden="true">·</span> {copied}
+                  </>
+                )}
+              </p>
+            </nav>
           </div>
         </section>
       </main>
-
-      <nav className="contact" aria-label="Contact">
-        <ul>
-          {contacts.map((c, i) => (
-            <li key={c.label}>
-              <a
-                href={c.href}
-                {...(c.external && { target: '_blank', rel: 'noreferrer' })}
-                onClick={c.copy ? () => copy(c.copy!) : undefined}
-              >
-                {/* decodes just after the intro text, one link after another */}
-                <Scramble text={c.label} active={firstVisit} delay={500 + i * 120} duration={600} />
-              </a>
-            </li>
-          ))}
-        </ul>
-        <p className="contact-toast" role="status" data-show={copied ? '' : undefined}>
-          {copied && (
-            <>
-              Email copied <span aria-hidden="true">·</span> {copied}
-            </>
-          )}
-        </p>
-      </nav>
     </>
   )
 }

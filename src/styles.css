@@ -1008,17 +1008,19 @@ html[data-transition='close']::view-transition-new(root) {
 
 /* ---------- Contact ---------- */
 
-/* At the very end of the home page, below the cards: once the last card is in
-   the middle, scrolling on brings the links up from the bottom. */
+/* Centred at the foot of the cards' screen, below the cards, all the way
+   along the row. */
 .contact {
-  position: relative;
+  position: absolute;
+  right: 0;
+  bottom: calc(86.5 * var(--u));
+  left: 0;
   z-index: 1;
-  margin-top: calc(-40 * var(--u)); /* tucked in under the cards' glow */
-  padding: 0 var(--gutter) calc(86.5 * var(--u));
 }
 
 .contact ul {
   display: flex;
+  justify-content: center;
   align-items: baseline;
   font-size: calc(19 * var(--u));
   color: var(--ink-soft);
@@ -1033,7 +1035,8 @@ html[data-transition='close']::view-transition-new(root) {
 .contact-toast {
   position: absolute;
   bottom: calc(100% + 12px);
-  left: 0;
+  left: 50%;
+  translate: -50% 0;
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--ink);
@@ -1197,11 +1200,18 @@ html.is-scrolling .projects {
   }
 
   .contact {
-    margin-top: 0;
-    padding: 108px 18px 43px;
+    position: relative; /* after the last card */
+    bottom: auto;
+    padding: 108px 0 43px; /* the page already has the side margin */
+  }
+
+  .contact-toast {
+    left: 0;
+    translate: none;
   }
 
   .contact ul {
+    justify-content: flex-start;
     flex-wrap: wrap;
     font-size: 14.5px;
   }
