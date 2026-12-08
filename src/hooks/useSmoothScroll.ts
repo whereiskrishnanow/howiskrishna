@@ -27,6 +27,8 @@ export function useSmoothScroll() {
     // scrolling through it slides the row left by the same amount.
     const section = document.querySelector<HTMLElement>('.cards')
     const row = section?.querySelector<HTMLElement>('.projects')
+    const cards = row ? [...row.querySelectorAll<HTMLElement>('.project')] : []
+    let centres: number[] = [] // each card's middle, along the unmoved row
     let sectionTop = 0
     let len = 0
     let settle: number | undefined
@@ -39,12 +41,23 @@ export function useSmoothScroll() {
       if (!row) return
       const x = Math.min(len, Math.max(0, window.scrollY - sectionTop))
       row.style.transform = len ? `translate3d(${-x}px, 0, 0)` : ''
+      // Parallax: each picture lags behind its card as the row moves, by how
+      // far the card is from the middle of the screen (--par, -1 at the left
+      // edge to 1 at the right; styles.css turns it into the shift).
+      if (!len) return
+      const vw = window.innerWidth
+      cards.forEach((card, i) => {
+        const par = Math.max(-1.2, Math.min(1.2, (centres[i] - x - vw / 2) / vw))
+        card.style.setProperty('--par', par.toFixed(4))
+      })
     }
     const measure = () => {
       if (!section || !row) return
       len = desktop.matches ? Math.max(0, Math.round(row.offsetWidth - window.innerWidth)) : 0
       section.style.setProperty('--scroll-len', `${len}px`)
       sectionTop = section.getBoundingClientRect().top + window.scrollY
+      centres = cards.map((c) => c.offsetLeft + c.offsetWidth / 2)
+      if (!len) cards.forEach((c) => c.style.removeProperty('--par'))
       lenis?.resize()
       place()
     }

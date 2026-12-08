@@ -166,6 +166,7 @@ a {
 }
 
 .project {
+  --zoom: 1.45; /* and for the parallax */
   --w: var(--card-w);
   --h: calc(var(--w) * 0.625); /* 16:10 */
   flex: none;
@@ -257,7 +258,12 @@ a {
 
 .media-layer {
   position: absolute;
-  inset: 0;
+  /* only the band of the glow where this copy shows (BlurMedia.tsx) */
+  top: var(--slice-top, 0px);
+  right: 0;
+  left: 0;
+  height: calc(var(--slice-bottom, 100%) - var(--slice-top, 0px));
+  overflow: hidden;
   mix-blend-mode: plus-lighter;
 }
 
@@ -265,7 +271,7 @@ a {
    image drifting inside. */
 .media-frame {
   position: absolute;
-  top: var(--edge-room);
+  top: calc(var(--edge-room) - var(--slice-top, 0px));
   right: var(--bleed-x);
   left: var(--bleed-x);
   height: var(--h);
@@ -1244,8 +1250,11 @@ html.is-scrolling .projects {
    step. The scale leaves room so the image's edges never come into view. */
 @media (prefers-reduced-motion: no-preference) {
   .media-img {
-    transform: none;
-    scale: 1.3;
+    /* parallax: the picture lags behind its card as the row of cards moves
+       (useSmoothScroll sets --par); the cards zoom in a little more to leave
+       room for it */
+    transform: translateX(calc(var(--par, 0) * -6%));
+    scale: var(--zoom, 1.3); /* room for the drift */
     animation:
       pan 12s linear infinite,
       breathe 5s ease-in-out infinite alternate,
@@ -1303,10 +1312,10 @@ html.is-scrolling .projects {
 
 @keyframes breathe {
   from {
-    scale: 1.3;
+    scale: var(--zoom, 1.3);
   }
   to {
-    scale: 1.38;
+    scale: calc(var(--zoom, 1.3) + 0.08);
   }
 }
 
@@ -1378,10 +1387,15 @@ html.is-scrolling .projects {
   .backdrop {
     display: none; /* hover-only; there is no hover on touch */
   }
-  /* Lighter blur: 2 layers per picture instead of 4 (a crisp top cross-fading
-     into the deepest blur), so scrolling moves far fewer blurred layers. */
+  /* Lighter blur: 2 layers per picture instead of 6 (a crisp top cross-fading
+     into the deepest blur), so scrolling moves far fewer blurred layers. Both
+     cover the whole glow, not just their bands. */
   .media-layer:not(:first-child):not(:last-child) {
     display: none;
+  }
+  .media-layer {
+    --slice-top: 0px !important;
+    --slice-bottom: 100% !important;
   }
   .media-layer:first-child {
     mask-image: linear-gradient(
