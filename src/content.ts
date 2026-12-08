@@ -3,7 +3,7 @@
 export const intro = {
   title: 'Krishna & his experiences',
   // \n marks a line break
-  summary: 'Built and owned design from 0→ Series A\nat SuperAGI and Contlo (Acquired by QuestionPro)',
+  summary: 'Planned, built and owned design from 0→ Series A\nat SuperAGI and Contlo (Acquired by QuestionPro)',
 }
 
 export type Project = {
