@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { contacts, intro, projects } from '../content'
 import { useActiveProject } from '../hooks/useActiveProject'
-import { useHorizontalScroll } from '../hooks/useHorizontalScroll'
+import { useSmoothScroll } from '../hooks/useSmoothScroll'
 import { useBlurTail } from '../hooks/useBlurTail'
 import { useBlurDepth } from '../hooks/useBlurDepth'
 import { Backdrop } from './Backdrop'
@@ -20,7 +20,7 @@ export function HomePage() {
     root.classList.toggle('home-again', !firstVisit) // styles.css, "Entrance"
     return () => root.classList.remove('home-again')
   }, [firstVisit])
-  useHorizontalScroll()
+  useSmoothScroll()
   const { activeId, ink, activate, deactivate } = useActiveProject(projects)
   const projectsRef = useRef<HTMLUListElement>(null)
   useBlurTail(projectsRef)
@@ -47,27 +47,29 @@ export function HomePage() {
       <Backdrop projects={projects} activeId={activeId} ink={ink} />
 
       <main className="track">
-        <div className="row">
-          <header className="intro">
-            <h1 className="intro-title">{intro.title}</h1>
-            <p className="intro-summary">
-              <Scramble text={intro.summary} active={firstVisit} delay={200} duration={1200} />
-            </p>
-          </header>
+        <header className="intro">
+          <h1 className="intro-title">{intro.title}</h1>
+          <p className="intro-summary">
+            <Scramble text={intro.summary} active={firstVisit} delay={200} duration={1200} />
+          </p>
+        </header>
 
-          <ul ref={projectsRef} className="projects" aria-label="Selected work">
-            {projects.map((project, i) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                index={i}
-                active={project.id === activeId}
-                onActivate={activate}
-                onDeactivate={deactivate}
-              />
-            ))}
-          </ul>
-        </div>
+        <section className="cards">
+          <div className="cards-pin">
+            <ul ref={projectsRef} className="projects" aria-label="Selected work">
+              {projects.map((project, i) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  index={i}
+                  active={project.id === activeId}
+                  onActivate={activate}
+                  onDeactivate={deactivate}
+                />
+              ))}
+            </ul>
+          </div>
+        </section>
       </main>
 
       <nav className="contact" aria-label="Contact">

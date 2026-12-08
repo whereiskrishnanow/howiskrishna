@@ -1,0 +1,95 @@
+import { useEffect } from 'react'
+import Lenis from 'lenis'
+import 'lenis/dist/lenis.css'
+
+const DESKTOP = '(min-width: 768px)'
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+
+// Where the page was scrolled to, so coming back from a detail page lands you
+// on the same card instead of at the top.
+let savedScroll = 0
+
+/**
+ * The home page scrolls down: the intro fills the first screen, then the cards'
+ * screen pins in place and, as you keep scrolling down, the row of cards moves
+ * sideways until the last card sits in the middle. On desktop wheel and
+ * trackpad input is eased (Lenis); below 768px the cards simply stack and the
+ * browser scrolls on its own.
+ */
+export function useSmoothScroll() {
+  useEffect(() => {
+    document.documentElement.classList.add('is-home')
+    const desktop = window.matchMedia(DESKTOP)
+    const reduced = window.matchMedia(REDUCED_MOTION)
+    let lenis: Lenis | null = null
+
+    // The pinned cards: the section is as tall as the row is too wide, and
+    // scrolling through it slides the row left by the same amount.
+    const section = document.querySelector<HTMLElement>('.cards')
+    const row = section?.querySelector<HTMLElement>('.projects')
+    let sectionTop = 0
+    let len = 0
+    const place = () => {
+      if (!row) return
+      const x = Math.min(len, Math.max(0, window.scrollY - sectionTop))
+      row.style.transform = len ? `translate3d(${-x}px, 0, 0)` : ''
+    }
+    const measure = () => {
+      if (!section || !row) return
+      len = desktop.matches ? Math.max(0, Math.round(row.offsetWidth - window.innerWidth)) : 0
+      section.style.setProperty('--scroll-len', `${len}px`)
+      sectionTop = section.getBoundingClientRect().top + window.scrollY
+      lenis?.resize()
+      place()
+    }
+
+    const start = () => {
+      lenis?.destroy()
+      lenis = desktop.matches ? new Lenis({ lerp: reduced.matches ? 1 : 0.1, autoRaf: true }) : null
+      // moved in step with Lenis, in the same frame it scrolls
+      lenis?.on('scroll', place)
+      measure()
+    }
+
+    // Re-measure whenever the row or page changes size (web fonts swapping in,
+    // images, the window), so the row always ends with the last card centred.
+    const track = document.querySelector('.track')
+    const sizeObserver = new ResizeObserver(measure)
+    if (track) sizeObserver.observe(track, { box: 'border-box' })
+    if (row) sizeObserver.observe(row, { box: 'border-box' })
+    document.fonts?.ready.then(measure)
+    window.addEventListener('load', measure)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', place, { passive: true }) // keys, scrollbar, no Lenis
+
+    start()
+    // Remember the position the moment a link leaves the page. By the time this
+    // effect cleans up, the cards are already gone and the position reads 0.
+    const remember = () => {
+      savedScroll = window.scrollY
+    }
+    window.addEventListener('hashchange', remember)
+    window.addEventListener('portfolio:leave', remember)
+
+    if (savedScroll) {
+      window.scrollTo(0, savedScroll)
+      place()
+      ;(lenis as Lenis | null)?.scrollTo(savedScroll, { immediate: true }) // set inside start()
+    }
+    desktop.addEventListener('change', start)
+    reduced.addEventListener('change', start)
+
+    return () => {
+      window.removeEventListener('hashchange', remember)
+      window.removeEventListener('portfolio:leave', remember)
+      document.documentElement.classList.remove('is-home')
+      desktop.removeEventListener('change', start)
+      reduced.removeEventListener('change', start)
+      window.removeEventListener('load', measure)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', place)
+      sizeObserver.disconnect()
+      lenis?.destroy()
+    }
+  }, [])
+}

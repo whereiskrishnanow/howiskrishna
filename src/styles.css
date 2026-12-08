@@ -24,7 +24,8 @@
   --scale: 0.9;
   --u: calc(var(--scale) * clamp(0.78px, min(100vw / 1440, 100vh / 880), 1.5px));
   --gutter: calc(160 * var(--u)); /* home page side margin */
-  --card-w: calc(380 * var(--u));
+  --card-w: calc(580 * var(--u));
+  --card-gap: calc(140 * var(--u));
 
   color-scheme: light;
   transition:
@@ -94,31 +95,44 @@ a {
   text-decoration: none;
 }
 
-/* ---------- Layout: one horizontal row on desktop ---------- */
+/* ---------- Layout ---------- */
 
+/* The intro fills the first screen, centred. Scrolling on, the cards take the
+   second screen: it pins in place and the row of cards moves sideways as you
+   keep scrolling down, until the last card sits in the middle
+   (useSmoothScroll sets --scroll-len and moves the row). */
 .track {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  overflow: clip; /* the glows bleed sideways; don't let them widen the page */
-  width: max-content;
-  height: 100vh;
-  height: 100svh;
-  /* Enough room on the right that the row can scroll until the last card sits
-     in the middle of the screen. */
-  padding: calc(48 * var(--u)) calc((100vw - var(--card-w)) / 2) 0 var(--gutter);
+  overflow-x: clip; /* the glows bleed sideways; don't let them widen the page */
 }
 
-.row {
+.cards {
+  height: calc(100vh + var(--scroll-len, 0px));
+  height: calc(100svh + var(--scroll-len, 0px));
+}
+
+.cards-pin {
+  position: sticky;
+  top: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  height: 100vh;
+  height: 100svh;
+  overflow-x: clip;
 }
 
 /* ---------- Intro ---------- */
 
 .intro {
-  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0 var(--gutter);
+  text-align: center;
 }
 
 .intro-title {
@@ -141,19 +155,14 @@ a {
 /* ---------- Projects ---------- */
 
 .projects {
-  position: relative;
-  top: calc(-8 * var(--u)); /* labels sit a touch above the headline's baseline */
   display: flex;
-  gap: calc(120 * var(--u));
-  margin-left: calc(285 * var(--u));
-}
-
-/* On large screens (from a 14" MacBook Pro up) the gap scales up with everything else and starts to feel
-   detached; pull the cards in closer to the intro. */
-@media (min-width: 1500px) {
-  .projects {
-    margin-left: calc(190 * var(--u));
-  }
+  gap: var(--card-gap);
+  width: max-content;
+  /* room on the right so the last card can reach the middle of the screen */
+  padding: 0 calc((100vw - var(--card-w)) / 2) 0 var(--gutter);
+  /* sits a touch above centre, leaving room below for the glows */
+  margin-top: calc(-90 * var(--u));
+  will-change: transform;
 }
 
 .project {
@@ -1093,12 +1102,15 @@ html[data-transition='close']::view-transition-new(root) {
   outline: none;
 }
 
-/* ---------- Desktop: the document scrolls sideways ---------- */
+/* ---------- Desktop: links on the first screen ---------- */
 
+/* The contact links and the theme switch sit at the foot of the first screen
+   (the page's initial containing block) and scroll away with the intro, so
+   they don't float over the cards. */
 @media (min-width: 768px) {
-  html.is-home {
-    overflow-y: hidden;
-    overscroll-behavior-x: none; /* no back-swipe at the start of the row */
+  html.is-home .contact,
+  html.is-home .theme-switch {
+    position: absolute;
   }
 }
 
@@ -1106,18 +1118,13 @@ html[data-transition='close']::view-transition-new(root) {
 
 @media (max-width: 767.98px) {
   .track {
-    display: block;
-    width: auto;
-    height: auto;
-    /* clip sideways only, so the last card's glow fades out below instead of
-       being cut off in a straight line */
-    overflow: visible;
-    overflow-x: clip;
     padding: 65px 18px 0;
   }
 
-  .row {
+  .intro {
     display: block;
+    min-height: 0;
+    text-align: left;
   }
 
   .intro-title {
@@ -1137,10 +1144,25 @@ html[data-transition='close']::view-transition-new(root) {
     font-size: 14.5px;
   }
 
+  .cards {
+    height: auto;
+  }
+
+  .cards-pin {
+    position: static;
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
   .projects {
     flex-direction: column;
     gap: 65px;
+    width: auto;
     margin: 65px 0 0;
+    padding: 0;
+    transform: none !important;
+    will-change: auto;
   }
 
   .project {
@@ -1189,10 +1211,6 @@ html[data-transition='close']::view-transition-new(root) {
   }
   html:not(.home-again) .intro-summary {
     animation-delay: 0.08s;
-  }
-  html:not(.home-again) .project {
-    animation: slide-in 1.3s var(--ease-out) both;
-    animation-delay: calc(0.18s + var(--i) * 0.09s);
   }
   html:not(.home-again) .contact {
     animation: fade 1s ease both 0.4s;
@@ -1298,10 +1316,21 @@ html[data-transition='close']::view-transition-new(root) {
   }
 }
 
-@keyframes slide-in {
+@keyframes card-in {
   from {
     opacity: 0;
     transform: translateX(56px);
+  }
+}
+
+/* On desktop each card slides in as it first comes into view (first visit
+   only). Phones have their own reveal, below. */
+@media (min-width: 768px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not(.home-again) .project:not([data-seen]) {
+    opacity: 0;
+  }
+  html:not(.home-again) .project[data-seen] {
+    animation: card-in 1.2s var(--ease-out) both;
   }
 }
 

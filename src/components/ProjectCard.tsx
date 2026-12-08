@@ -17,20 +17,29 @@ type Props = {
 export function ProjectCard({ project, index, active, onActivate, onDeactivate }: Props) {
   const ref = useRef<HTMLLIElement>(null)
 
-  // Only animate cards that are on screen; there are a lot of blurred layers.
+  // Only animate cards that are on screen (or about to be); there are a lot of
+  // blurred layers. Separately, mark a card "seen" once it is properly in view:
+  // that plays its reveal (styles.css, "Entrance" and the mobile lightning bar).
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const io = new IntersectionObserver(
+    const near = new IntersectionObserver(([entry]) => el.toggleAttribute('data-onscreen', entry.isIntersecting), {
+      rootMargin: '200px',
+    })
+    const seen = new IntersectionObserver(
       ([entry]) => {
-        el.toggleAttribute('data-onscreen', entry.isIntersecting)
-        // first time in view: plays the mobile "lightning bar" reveal (CSS only acts on phones)
-        if (entry.isIntersecting) el.setAttribute('data-seen', '')
+        if (!entry.isIntersecting) return
+        el.setAttribute('data-seen', '')
+        seen.disconnect()
       },
-      { rootMargin: '0px 200px' },
+      { threshold: 0.15 },
     )
-    io.observe(el)
-    return () => io.disconnect()
+    near.observe(el)
+    seen.observe(el)
+    return () => {
+      near.disconnect()
+      seen.disconnect()
+    }
   }, [])
 
   return (
