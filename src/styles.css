@@ -616,9 +616,10 @@ a {
   transform: translateX(-6px);
 }
 
-/* The blurred band across the top of the page, edge to edge, with the back
-   arrow, title and tagline on it. It stays put; the article scrolls up into
-   its glow. */
+/* The back arrow, title and tagline, fixed at the top of the screen; the
+   article scrolls up underneath and fades out. On phones they sit on a
+   blurred band of the card's picture across the top; on desktop, on the
+   page's own background. */
 .cs-head {
   position: fixed;
   top: 0;
@@ -683,6 +684,17 @@ a {
    title, then fades out just below the band. */
 .cs-band .media-glow {
   mask-image: linear-gradient(to bottom, #000 calc(var(--h) * 0.5), transparent calc(var(--h) * 1));
+}
+
+@media (min-width: 768px) {
+  .cs-band {
+    display: none;
+  }
+  /* on the page's own background now, not the picture */
+  .cs-head-inner {
+    --head-ink: var(--ink);
+    color: var(--ink);
+  }
 }
 
 .cs-body {
@@ -1159,18 +1171,21 @@ html[data-transition='close']::view-transition-new(root) {
   text-decoration-color: currentColor;
   outline: none;
 }
-/* On a case study it sits on the header's picture: take the header's ink. */
-:root:has(.cs-head[data-ink='white']) .theme-switch {
-  color: rgb(255 255 255 / 0.85);
-}
-:root:has(.cs-head[data-ink='black']) .theme-switch {
-  color: rgb(0 0 0 / 0.8);
-}
-:root:has(.cs-head[data-ink='white']) .theme-switch:hover {
-  color: #fff;
-}
-:root:has(.cs-head[data-ink='black']) .theme-switch:hover {
-  color: #000;
+/* On a phone's case study it sits on the header's picture: take the header's
+   ink. (On desktop there's no picture behind it.) */
+@media (max-width: 767.98px) {
+  :root:has(.cs-head[data-ink='white']) .theme-switch {
+    color: rgb(255 255 255 / 0.85);
+  }
+  :root:has(.cs-head[data-ink='black']) .theme-switch {
+    color: rgb(0 0 0 / 0.8);
+  }
+  :root:has(.cs-head[data-ink='white']) .theme-switch:hover {
+    color: #fff;
+  }
+  :root:has(.cs-head[data-ink='black']) .theme-switch:hover {
+    color: #000;
+  }
 }
 
 /* ---------- Phones: stack vertically ---------- */
@@ -1386,10 +1401,12 @@ html[data-transition='close']::view-transition-new(root) {
   }
 }
 
+/* translate, not transform, so it doesn't override a transform of the
+   element's own (the detail page's bend, useBend) */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    translate: 0 14px;
   }
 }
 

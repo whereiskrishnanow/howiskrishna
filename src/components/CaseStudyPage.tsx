@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { inkForHex, measureInk, type Ink } from '../lib/tone'
 import { navigate } from '../hooks/useRoute'
+import { useBend } from '../hooks/useBend'
 import { caseStudies, warmCaseStudy, type Block } from '../caseStudies'
 import type { Project } from '../content'
 import { BlurMedia } from './BlurMedia'
@@ -107,17 +108,17 @@ function Content({ block, first, load, onOpen }: { block: Block; first: number; 
 }
 
 /**
- * A project's detail page. The title, tagline and a wide version of the card's
- * blurred picture form a header that rises as you scroll and then pins to the
- * top; the article slides up underneath it and disappears into the glow.
+ * A project's detail page. The title and tagline stay at the top of the
+ * screen (on phones, on a band of the card's blurred picture). The article
+ * scrolls up underneath the title, bending back as it rises, and fades out.
  */
 export function CaseStudyPage({ project }: { project: Project }) {
   const study = caseStudies[project.id]
   const blocks = study?.blocks ?? COMING_SOON
   const { shots, first } = useMemo(() => shotsOf(blocks), [blocks])
   const [preview, setPreview] = useState<number | null>(null)
-  const band = useRef<HTMLDivElement>(null)
   const scrollerTop = useRef<HTMLDivElement>(null)
+  useBend(scrollerTop)
   // opened through the halo (lib/halo.ts): the halo is the entrance, so the
   // page is all there as it's revealed instead of fading in underneath it
   const [arrive] = useState(() => (document.documentElement.dataset.transition === 'halo' ? 'halo' : undefined))
@@ -136,8 +137,9 @@ export function CaseStudyPage({ project }: { project: Project }) {
     }
   }, [loadShots])
 
-  // The title sits on the band, so it takes white or black, whichever reads
-  // better on this project's picture (same choice as the home page hover).
+  // On the phone band, the title (and the theme switch) take white or black,
+  // whichever reads better on this project's picture (same choice as the home
+  // page hover).
   const [ink, setInk] = useState<Ink>(project.ink ?? inkForHex(project.tint))
   useEffect(() => {
     if (project.ink) return
@@ -175,7 +177,7 @@ export function CaseStudyPage({ project }: { project: Project }) {
   return (
     <div className="cs-page" data-arrive={arrive}>
       <header className="cs-head" data-ink={ink} style={{ '--head-ink': ink === 'white' ? '#fff' : '#000' } as CSSProperties}>
-        <div className="cs-band" ref={band}>
+        <div className="cs-band">
           <BlurMedia project={project} />
         </div>
         <div className="cs-head-inner">
