@@ -42,6 +42,12 @@ export function useActiveProject(projects: Project[]) {
     leaveTimer.current = window.setTimeout(() => setActiveId((cur) => (cur === id ? null : cur)), LEAVE_DELAY)
   }, [])
 
+  // the cursor is over no card: let go of whichever is active, after the same pause
+  const clear = useCallback(() => {
+    window.clearTimeout(leaveTimer.current)
+    leaveTimer.current = window.setTimeout(() => setActiveId(null), LEAVE_DELAY)
+  }, [])
+
   // leaving the page: stop any pending reset and drop the theme
   useEffect(
     () => () => {
@@ -58,5 +64,5 @@ export function useActiveProject(projects: Project[]) {
     else delete root.dataset.ink
   }, [ink])
 
-  return { activeId, ink, activate, deactivate }
+  return { activeId, ink, activate, deactivate, clear }
 }

@@ -3,6 +3,7 @@ import type { Project } from '../content'
 import { BlurMedia } from './BlurMedia'
 import { Scramble } from './Scramble'
 import { navigate } from '../hooks/useRoute'
+import { bringForward } from '../hooks/useSmoothScroll'
 import { warmCaseStudy } from '../caseStudies'
 import { cardPalette } from '../lib/halo'
 
@@ -43,13 +44,22 @@ export function ProjectCard({ project, index, active, onActivate, onDeactivate }
   }, [])
 
   return (
-    <li ref={ref} className="project" data-active={active || undefined} style={{ '--i': index } as CSSProperties}>
+    <li
+      ref={ref}
+      className="project"
+      data-id={project.id}
+      data-active={active || undefined}
+      style={{ '--i': index } as CSSProperties}
+    >
       <a
         className="project-link"
         href={project.href}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
           e.preventDefault()
+          // a card further back in the stack comes to the front first; the
+          // front card opens
+          if (bringForward(index)) return
           onDeactivate(project.id)
           // the page opens in a halo spreading from the click (from a key
           // press, with no pointer position, from the middle of the card)
@@ -68,7 +78,9 @@ export function ProjectCard({ project, index, active, onActivate, onDeactivate }
         onPointerLeave={(e) => e.pointerType !== 'touch' && onDeactivate(project.id)}
         onFocus={(e) => {
           warmCaseStudy(project.id)
-          if (e.currentTarget.matches(':focus-visible')) onActivate(project.id)
+          if (!e.currentTarget.matches(':focus-visible')) return
+          onActivate(project.id)
+          bringForward(index) // tabbing through the stack brings each card forward
         }}
         onBlur={() => onDeactivate(project.id)}
       >

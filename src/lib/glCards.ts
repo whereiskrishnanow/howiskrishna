@@ -28,23 +28,29 @@ import {
 // however smooth it is.
 //
 // Everything else about the cards matches the CSS version, read from the same
-// places: their position and size (the HTML card, which stays on top for the
-// title, the link and the hover), the slow drift of the picture under the
-// blur, the parallax (--par), the turn toward the cursor (--tx / --ty), the
-// tail leaning with the cursor's movement (--tail-x / --tail-y), the hover
-// fill (data-active, --contrast) and the entrance (the card's opacity).
+// places: their position and size in the stack (the HTML card, which stays on
+// top for the title, the link and the hover), the slow drift of the picture
+// under the blur, the parallax (--par), the turn toward the cursor (--tx /
+// --ty), the tail leaning with the cursor's movement (--tail-x / --tail-y), the
+// hover fill (data-active, --contrast), the fade into the distance (--fade)
+// and the entrance (the card's opacity). Two things only the WebGL cards do:
+// a card on its way to the front is out of focus (--defocus), and each card
+// dissolves just above the card in front of it, so the stack reads as solid
+// cards one behind another and the front card's title sits on clear ground.
 
 const VERT = /* glsl */ `
 uniform vec4 uRect;   // the card: left, top, width, height (CSS px, in the canvas)
 uniform vec2 uView;   // the canvas size (CSS px)
 uniform vec2 uTilt;   // --tx, --ty
+uniform float uDefocus;
 out vec2 vLocal;      // this point on the card, in CSS px from its top-left corner
 
 void main() {
   float w = uRect.z, h = uRect.w;
   // the quad covers the card and the glow around it
-  vec2 lo = vec2(-0.6 * h, -6.0);
-  vec2 hi = vec2(w + 0.6 * h, 1.4 * h);
+  float spill = 3.0 * uDefocus;
+  vec2 lo = vec2(-0.6 * h - spill, -6.0 - spill);
+  vec2 hi = vec2(w + 0.6 * h + spill, 1.4 * h);
   vec2 local = mix(lo, hi, vec2(position.x + 0.5, 0.5 - position.y));
   vLocal = local;
 
@@ -73,6 +79,8 @@ uniform vec2 uTail;     // --tail-x, --tail-y
 uniform float uTime;
 uniform float uIndex;   // the card's place in the row: offsets its drift
 uniform float uPar;     // --par
+uniform float uDefocus; // --defocus: extra blur all over (px)
+uniform vec3 uCut;      // where the card in front begins (framebuffer y, px), the fade's length, how solid that card is
 uniform float uMotion;  // 0 with reduced motion: the picture holds still
 uniform float uSolid;   // the hover fill, 0..1
 uniform vec3 uContrast; // its colour
@@ -110,16 +118,19 @@ void main() {
 
   // How blurred this depth is: the card's sides and bottom soften from a
   // crisp edge, the picture from TOP_BLUR, both growing down to MAX_BLUR.
+  float edge = EDGE + uDefocus;
   float grow = MAX_BLUR * h * pow(depth, 1.39);
-  float sideBlur = EDGE + grow;
-  float blur = max(TOP_BLUR, sideBlur);
-  float bottomBlur = EDGE + MAX_BLUR * h;
+  float sideBlur = edge + grow;
+  float blur = max(TOP_BLUR + uDefocus, sideBlur);
+  float bottomBlur = edge + MAX_BLUR * h;
 
   // how much of the blurred card covers this point, faded out below (as the
-  // CSS glow's mask)
+  // CSS glow's mask), and out again just above the card in front
+  float hidden = 1.0 - smoothstep(uCut.x, uCut.x + uCut.y, gl_FragCoord.y);
   float alpha = cover(p.x / sideBlur) * cover((w - p.x) / sideBlur)
-    * cover(p.y / EDGE) * cover((h - p.y) / bottomBlur)
+    * cover(p.y / edge) * cover((h - p.y) / bottomBlur)
     * (1.0 - smoothstep(0.4 * h, 1.32 * h, p.y))
+    * (1.0 - uCut.z * hidden)
     * uOpacity;
   if (alpha < 0.002) discard;
 
@@ -134,7 +145,7 @@ void main() {
   float turn = radians(mix(-3.0, 3.0, swing(t + uIndex * 1.7, 8.0))) * uMotion;
   vec2 v = c - pan;
   v = vec2(v.x * cos(turn) + v.y * sin(turn), -v.x * sin(turn) + v.y * cos(turn));
-  v = v / zoom - vec2(-uPar * 0.06 * w, 0.0) * uMotion;
+  v = v / zoom - vec2(0.0, uPar * 0.05 * h) * uMotion;
   float fit = max(w / uTexSize.x, h / uTexSize.y);
   vec2 uv = v / (uTexSize * fit) + 0.5;
 
@@ -245,11 +256,12 @@ export async function createGlCards(canvas: HTMLCanvasElement, list: HTMLElement
         uSolid: { value: 0 },
         uContrast: { value: new Vector3() },
         uOpacity: { value: 1 },
+        uDefocus: { value: 0 },
+        uCut: { value: new Vector3() },
       },
     })
     const mesh = new Mesh(geometry, material)
     mesh.frustumCulled = false
-    mesh.renderOrder = i
     scene.add(mesh)
     return { el, media: el.querySelector<HTMLElement>('.media')!, mesh, solid: 0 }
   })
@@ -257,7 +269,10 @@ export async function createGlCards(canvas: HTMLCanvasElement, list: HTMLElement
   let last = 0
   let width = 0
   let height = 0
-  const num = (el: HTMLElement, name: string) => parseFloat(el.style.getPropertyValue(name)) || 0
+  const num = (el: HTMLElement, name: string, fallback = 0) => {
+    const v = parseFloat(el.style.getPropertyValue(name))
+    return Number.isNaN(v) ? fallback : v
+  }
 
   const render = (now: number) => {
     const box = canvas.getBoundingClientRect()
@@ -276,19 +291,36 @@ export async function createGlCards(canvas: HTMLCanvasElement, list: HTMLElement
     const contrast = hexColor(getComputedStyle(document.documentElement).getPropertyValue('--contrast'))
     const fade = 1 - Math.exp(-dt / 0.16) // the hover fill eases in and out (~0.5s, as .media-solid)
 
-    for (const card of cards) {
+    const dpr = renderer.getPixelRatio()
+    // nearest first (the stack puts nearer cards higher, by z-index), each
+    // drawn over the ones behind it
+    const depth = (card: Card) => parseInt(card.el.style.zIndex) || 0
+    const nearestFirst = [...cards].sort((a, b) => depth(b) - depth(a))
+    let ahead: { top: number; scale: number; fade: number } | null = null // the card in front of this one
+    for (const card of nearestFirst) {
+      card.mesh.renderOrder = depth(card)
       const r = card.media.getBoundingClientRect()
       const u = card.mesh.material.uniforms
+      const cardFade = num(card.el, '--fade', 1)
       u.uRect.value.set(r.left - box.left, r.top - box.top, r.width, r.height)
       u.uTilt.value.set(num(card.el, '--tx'), num(card.el, '--ty'))
       u.uPar.value = num(card.el, '--par')
+      u.uDefocus.value = num(card.el, '--defocus')
       u.uTime.value = now / 1000
       card.solid += ((card.el.hasAttribute('data-active') ? 1 : 0) - card.solid) * fade
       u.uSolid.value = card.solid
       u.uContrast.value.copy(contrast)
-      u.uOpacity.value = parseFloat(getComputedStyle(card.el).opacity) || 0
-      // skip cards well off screen
-      card.mesh.visible = r.right > -r.height && r.left < width + r.height
+      u.uOpacity.value = (parseFloat(getComputedStyle(card.el).opacity) || 0) * cardFade
+      // Dissolve just above where the card in front begins (the top of its
+      // title), as much as that card is there.
+      if (ahead) {
+        const cut = ahead.top - box.top - 10 * ahead.scale
+        u.uCut.value.set((height - cut) * dpr, 64 * ahead.scale * dpr, ahead.fade)
+      } else u.uCut.value.set(0, 1, 0)
+      const own = card.el.getBoundingClientRect()
+      ahead = { top: own.top, scale: own.width / (card.el.offsetWidth || 1), fade: cardFade }
+      // skip cards well off screen or faded out
+      card.mesh.visible = u.uOpacity.value > 0.002 && r.right > -r.height && r.left < width + r.height
     }
     renderer.render(scene, camera)
   }

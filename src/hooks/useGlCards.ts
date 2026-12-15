@@ -5,22 +5,28 @@ import { onFrame } from './useSmoothScroll'
 const CLASS = 'gl-cards' // styles.css hides the CSS cards' pictures while this is on
 
 /**
- * On desktop, draws the cards' pictures with WebGL (lib/glCards.ts) on
- * `canvas`, in place of the CSS version. three.js loads only here, after the
- * page is up; until it's ready, or if WebGL isn't available, the CSS cards
- * show. Phones and touch tablets keep the CSS cards.
+ * On desktop, draws the cards' pictures with WebGL (lib/glCards.ts) on a
+ * canvas in `host`, in place of the CSS version. three.js loads only here,
+ * after the page is up; until it's ready, or if WebGL isn't available, the CSS
+ * cards show. Phones and touch tablets keep the CSS cards.
+ *
+ * Every run gets a canvas of its own: a WebGL context is tied to its canvas,
+ * and one run tearing its context down must never take a later run's with it
+ * (React runs effects twice in development).
  */
-export function useGlCards(canvas: RefObject<HTMLCanvasElement | null>, list: RefObject<HTMLElement | null>) {
+export function useGlCards(host: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const el = canvas.current
+    const box = host.current
     const row = list.current
-    if (!el || !row || isLite() || !window.matchMedia('(min-width: 768px)').matches) return
+    if (!box || !row || isLite() || !window.matchMedia('(min-width: 768px)').matches) return
 
+    const canvas = document.createElement('canvas')
+    box.append(canvas)
     let cancelled = false
     let stop: (() => void) | undefined
     let dispose: (() => void) | undefined
     import('../lib/glCards')
-      .then(({ createGlCards }) => createGlCards(el, row))
+      .then(({ createGlCards }) => createGlCards(canvas, row))
       .then((gl) => {
         if (cancelled) return gl.dispose()
         dispose = gl.dispose
@@ -34,6 +40,7 @@ export function useGlCards(canvas: RefObject<HTMLCanvasElement | null>, list: Re
       stop?.()
       document.documentElement.classList.remove(CLASS)
       dispose?.()
+      canvas.remove()
     }
-  }, [canvas, list])
+  }, [host, list])
 }
