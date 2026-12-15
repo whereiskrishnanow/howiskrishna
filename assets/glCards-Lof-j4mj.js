@@ -4226,13 +4226,15 @@ void main() {
 uniform vec4 uRect;   // the card: left, top, width, height (CSS px, in the canvas)
 uniform vec2 uView;   // the canvas size (CSS px)
 uniform vec2 uTilt;   // --tx, --ty
+uniform float uDefocus;
 out vec2 vLocal;      // this point on the card, in CSS px from its top-left corner
 
 void main() {
   float w = uRect.z, h = uRect.w;
   // the quad covers the card and the glow around it
-  vec2 lo = vec2(-0.6 * h, -6.0);
-  vec2 hi = vec2(w + 0.6 * h, 1.4 * h);
+  float spill = 3.0 * uDefocus;
+  vec2 lo = vec2(-0.6 * h - spill, -6.0 - spill);
+  vec2 hi = vec2(w + 0.6 * h + spill, 1.4 * h);
   vec2 local = mix(lo, hi, vec2(position.x + 0.5, 0.5 - position.y));
   vLocal = local;
 
@@ -4259,6 +4261,8 @@ uniform vec2 uTail;     // --tail-x, --tail-y
 uniform float uTime;
 uniform float uIndex;   // the card's place in the row: offsets its drift
 uniform float uPar;     // --par
+uniform float uDefocus; // --defocus: extra blur all over (px)
+uniform vec3 uCut;      // where the card in front begins (framebuffer y, px), the fade's length, how solid that card is
 uniform float uMotion;  // 0 with reduced motion: the picture holds still
 uniform float uSolid;   // the hover fill, 0..1
 uniform vec3 uContrast; // its colour
@@ -4296,16 +4300,19 @@ void main() {
 
   // How blurred this depth is: the card's sides and bottom soften from a
   // crisp edge, the picture from TOP_BLUR, both growing down to MAX_BLUR.
+  float edge = EDGE + uDefocus;
   float grow = MAX_BLUR * h * pow(depth, 1.39);
-  float sideBlur = EDGE + grow;
-  float blur = max(TOP_BLUR, sideBlur);
-  float bottomBlur = EDGE + MAX_BLUR * h;
+  float sideBlur = edge + grow;
+  float blur = max(TOP_BLUR + uDefocus, sideBlur);
+  float bottomBlur = edge + MAX_BLUR * h;
 
   // how much of the blurred card covers this point, faded out below (as the
-  // CSS glow's mask)
+  // CSS glow's mask), and out again just above the card in front
+  float hidden = 1.0 - smoothstep(uCut.x, uCut.x + uCut.y, gl_FragCoord.y);
   float alpha = cover(p.x / sideBlur) * cover((w - p.x) / sideBlur)
-    * cover(p.y / EDGE) * cover((h - p.y) / bottomBlur)
+    * cover(p.y / edge) * cover((h - p.y) / bottomBlur)
     * (1.0 - smoothstep(0.4 * h, 1.32 * h, p.y))
+    * (1.0 - uCut.z * hidden)
     * uOpacity;
   if (alpha < 0.002) discard;
 
@@ -4320,7 +4327,7 @@ void main() {
   float turn = radians(mix(-3.0, 3.0, swing(t + uIndex * 1.7, 8.0))) * uMotion;
   vec2 v = c - pan;
   v = vec2(v.x * cos(turn) + v.y * sin(turn), -v.x * sin(turn) + v.y * cos(turn));
-  v = v / zoom - vec2(-uPar * 0.06 * w, 0.0) * uMotion;
+  v = v / zoom - vec2(0.0, uPar * 0.05 * h) * uMotion;
   float fit = max(w / uTexSize.x, h / uTexSize.y);
   vec2 uv = v / (uTexSize * fit) + 0.5;
 
@@ -4345,4 +4352,4 @@ void main() {
   float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   outColor = vec4(color * alpha + noise / 255.0, alpha); // premultiplied
 }
-`,xs=e=>{let t=e.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);if(!t)return new W(0,0,0);let n=t[1].length===3?[...t[1]].map(e=>e+e).join(``):t[1];return new W(parseInt(n.slice(0,2),16)/255,parseInt(n.slice(2,4),16)/255,parseInt(n.slice(4,6),16)/255)};async function Ss(e,t){let n=new vs({canvas:e,alpha:!0,antialias:!1,premultipliedAlpha:!0});n.outputColorSpace=k,n.setClearColor(0,0);let r=new ht,o=new Ur,s=new Yn(1,1),c=new Pr,l=window.matchMedia(`(prefers-reduced-motion: reduce)`).matches,u=[...t.querySelectorAll(`.project`)],d=[];try{d=await Promise.all(u.map(e=>{let t=e.querySelector(`.media-img`).getAttribute(`src`);return c.loadAsync(t).then(e=>(e.colorSpace=``,e.flipY=!1,e.generateMipmaps=!0,e.minFilter=a,e.magFilter=i,e))}))}catch(e){throw n.dispose(),e}let f=new U,p=new U,m=u.map((e,t)=>{let n=d[t],i=n.image,a=new ir({glslVersion:`300 es`,vertexShader:ys,fragmentShader:bs,transparent:!0,premultipliedAlpha:!0,blending:1,depthTest:!1,depthWrite:!1,uniforms:{uTex:{value:n},uTexSize:{value:new U(i.width,i.height)},uRect:{value:new Me},uView:{value:f},uTilt:{value:new U},uTail:{value:p},uTime:{value:0},uIndex:{value:t},uPar:{value:0},uMotion:{value:+!l},uSolid:{value:0},uContrast:{value:new W},uOpacity:{value:1}}}),o=new Pn(s,a);return o.frustumCulled=!1,o.renderOrder=t,r.add(o),{el:e,media:e.querySelector(`.media`),mesh:o,solid:0}}),h=0,g=0,_=0,v=(e,t)=>parseFloat(e.style.getPropertyValue(t))||0,y=i=>{let a=e.getBoundingClientRect();if(a.bottom<=0||a.top>=window.innerHeight)return;(a.width!==g||a.height!==_)&&(g=a.width,_=a.height,n.setPixelRatio(Math.min(window.devicePixelRatio||1,2)),n.setSize(g,_,!1)),f.set(g,_),p.set(v(t,`--tail-x`),v(t,`--tail-y`));let s=h?Math.min(.1,(i-h)/1e3):0;h=i;let c=xs(getComputedStyle(document.documentElement).getPropertyValue(`--contrast`)),l=1-Math.exp(-s/.16);for(let e of m){let t=e.media.getBoundingClientRect(),n=e.mesh.material.uniforms;n.uRect.value.set(t.left-a.left,t.top-a.top,t.width,t.height),n.uTilt.value.set(v(e.el,`--tx`),v(e.el,`--ty`)),n.uPar.value=v(e.el,`--par`),n.uTime.value=i/1e3,e.solid+=(+!!e.el.hasAttribute(`data-active`)-e.solid)*l,n.uSolid.value=e.solid,n.uContrast.value.copy(c),n.uOpacity.value=parseFloat(getComputedStyle(e.el).opacity)||0,e.mesh.visible=t.right>-t.height&&t.left<g+t.height}n.render(r,o)},b=()=>{for(let e of m)e.mesh.material.dispose();d.forEach(e=>e.dispose()),s.dispose(),n.dispose(),n.forceContextLoss()};n.compile(r,o),y(performance.now());let x=n.info.programs??[];if(x.length===0||x.some(e=>e.diagnostics&&!e.diagnostics.runnable))throw b(),Error(`glCards: shader did not compile`);return{render:y,dispose:()=>{for(let e of m)e.mesh.material.dispose();d.forEach(e=>e.dispose()),s.dispose(),n.dispose(),n.forceContextLoss()}}}export{Ss as createGlCards};
+`,xs=e=>{let t=e.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);if(!t)return new W(0,0,0);let n=t[1].length===3?[...t[1]].map(e=>e+e).join(``):t[1];return new W(parseInt(n.slice(0,2),16)/255,parseInt(n.slice(2,4),16)/255,parseInt(n.slice(4,6),16)/255)};async function Ss(e,t){let n=new vs({canvas:e,alpha:!0,antialias:!1,premultipliedAlpha:!0});n.outputColorSpace=k,n.setClearColor(0,0);let r=new ht,o=new Ur,s=new Yn(1,1),c=new Pr,l=window.matchMedia(`(prefers-reduced-motion: reduce)`).matches,u=[...t.querySelectorAll(`.project`)],d=[];try{d=await Promise.all(u.map(e=>{let t=e.querySelector(`.media-img`).getAttribute(`src`);return c.loadAsync(t).then(e=>(e.colorSpace=``,e.flipY=!1,e.generateMipmaps=!0,e.minFilter=a,e.magFilter=i,e))}))}catch(e){throw n.dispose(),e}let f=new U,p=new U,m=u.map((e,t)=>{let n=d[t],i=n.image,a=new ir({glslVersion:`300 es`,vertexShader:ys,fragmentShader:bs,transparent:!0,premultipliedAlpha:!0,blending:1,depthTest:!1,depthWrite:!1,uniforms:{uTex:{value:n},uTexSize:{value:new U(i.width,i.height)},uRect:{value:new Me},uView:{value:f},uTilt:{value:new U},uTail:{value:p},uTime:{value:0},uIndex:{value:t},uPar:{value:0},uMotion:{value:+!l},uSolid:{value:0},uContrast:{value:new W},uOpacity:{value:1},uDefocus:{value:0},uCut:{value:new W}}}),o=new Pn(s,a);return o.frustumCulled=!1,r.add(o),{el:e,media:e.querySelector(`.media`),mesh:o,solid:0}}),h=0,g=0,_=0,v=(e,t,n=0)=>{let r=parseFloat(e.style.getPropertyValue(t));return Number.isNaN(r)?n:r},y=i=>{let a=e.getBoundingClientRect();if(a.bottom<=0||a.top>=window.innerHeight)return;(a.width!==g||a.height!==_)&&(g=a.width,_=a.height,n.setPixelRatio(Math.min(window.devicePixelRatio||1,2)),n.setSize(g,_,!1)),f.set(g,_),p.set(v(t,`--tail-x`),v(t,`--tail-y`));let s=h?Math.min(.1,(i-h)/1e3):0;h=i;let c=xs(getComputedStyle(document.documentElement).getPropertyValue(`--contrast`)),l=1-Math.exp(-s/.16),u=n.getPixelRatio(),d=e=>parseInt(e.el.style.zIndex)||0,y=[...m].sort((e,t)=>d(t)-d(e)),b=null;for(let e of y){e.mesh.renderOrder=d(e);let t=e.media.getBoundingClientRect(),n=e.mesh.material.uniforms,r=v(e.el,`--fade`,1);if(n.uRect.value.set(t.left-a.left,t.top-a.top,t.width,t.height),n.uTilt.value.set(v(e.el,`--tx`),v(e.el,`--ty`)),n.uPar.value=v(e.el,`--par`),n.uDefocus.value=v(e.el,`--defocus`),n.uTime.value=i/1e3,e.solid+=(+!!e.el.hasAttribute(`data-active`)-e.solid)*l,n.uSolid.value=e.solid,n.uContrast.value.copy(c),n.uOpacity.value=(parseFloat(getComputedStyle(e.el).opacity)||0)*r,b){let e=b.top-a.top-10*b.scale;n.uCut.value.set((_-e)*u,64*b.scale*u,b.fade)}else n.uCut.value.set(0,1,0);let o=e.el.getBoundingClientRect();b={top:o.top,scale:o.width/(e.el.offsetWidth||1),fade:r},e.mesh.visible=n.uOpacity.value>.002&&t.right>-t.height&&t.left<g+t.height}n.render(r,o)},b=()=>{for(let e of m)e.mesh.material.dispose();d.forEach(e=>e.dispose()),s.dispose(),n.dispose(),n.forceContextLoss()};n.compile(r,o),y(performance.now());let x=n.info.programs??[];if(x.length===0||x.some(e=>e.diagnostics&&!e.diagnostics.runnable))throw b(),Error(`glCards: shader did not compile`);return{render:y,dispose:()=>{for(let e of m)e.mesh.material.dispose();d.forEach(e=>e.dispose()),s.dispose(),n.dispose(),n.forceContextLoss()}}}export{Ss as createGlCards};
