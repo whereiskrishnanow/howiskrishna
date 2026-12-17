@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { inkForHex, measureInk, type Ink } from '../lib/tone'
 import { navigate } from '../hooks/useRoute'
-import { useBend } from '../hooks/useBend'
 import { caseStudies, warmCaseStudy, type Block } from '../caseStudies'
 import type { Project } from '../content'
 import { BlurMedia } from './BlurMedia'
@@ -110,7 +109,7 @@ function Content({ block, first, load, onOpen }: { block: Block; first: number; 
 /**
  * A project's detail page. The title and tagline stay at the top of the
  * screen (on phones, on a band of the card's blurred picture). The article
- * scrolls up underneath the title, bending back as it rises, and fades out.
+ * scrolls up underneath the title and fades out.
  */
 export function CaseStudyPage({ project }: { project: Project }) {
   const study = caseStudies[project.id]
@@ -118,7 +117,6 @@ export function CaseStudyPage({ project }: { project: Project }) {
   const { shots, first } = useMemo(() => shotsOf(blocks), [blocks])
   const [preview, setPreview] = useState<number | null>(null)
   const scrollerTop = useRef<HTMLDivElement>(null)
-  useBend(scrollerTop)
   // opened through the halo (lib/halo.ts): the halo is the entrance, so the
   // page is all there as it's revealed instead of fading in underneath it
   const [arrive] = useState(() => (document.documentElement.dataset.transition === 'halo' ? 'halo' : undefined))

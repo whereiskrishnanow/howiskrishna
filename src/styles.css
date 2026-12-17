@@ -690,9 +690,11 @@ a {
   .cs-band {
     display: none;
   }
-  /* on the page's own background now, not the picture */
+  /* on the page's own background now, not the picture; a little higher,
+     the back arrow level with the theme switch */
   .cs-head-inner {
     --head-ink: var(--ink);
+    padding-bottom: calc(64 * var(--u));
     color: var(--ink);
   }
 }
@@ -1401,12 +1403,10 @@ html[data-transition='close']::view-transition-new(root) {
   }
 }
 
-/* translate, not transform, so it doesn't override a transform of the
-   element's own (the detail page's bend, useBend) */
 @keyframes rise {
   from {
     opacity: 0;
-    translate: 0 14px;
+    transform: translateY(14px);
   }
 }
 
